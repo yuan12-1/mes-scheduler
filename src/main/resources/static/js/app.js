@@ -430,7 +430,7 @@
         <td><span class="badge badge-${d.status}">${STATUS_TEXT[d.status]}</span></td>
         <td><button class="mini-btn" ${remain <= 0 ? 'disabled' : ''} onclick="MES.report(${d.id}, ${remain}, '${d.dispatchNo}')">报工</button></td>
       </tr>`;
-    }).join('') : '<tr class="empty-row"><td colspan="11">还没有派工单，先在上方选择任务并点击“由排产生成派工”</td></tr>';
+    }).join('') : '<tr class="empty-row"><td colspan="11">暂无派工单；同工单 + 同工序只生成一次，新任务若工单未变会复用已有派工</td></tr>';
   }
 
   function reportModal(dispatchId, remain, dispatchNo) {
@@ -679,6 +679,13 @@
       if (!taskId) return toast('先选择一个排产任务', true);
       const r = await req(PROD, `/dispatch/${taskId}`, { method: 'POST' });
       if (r.code !== 0) return toast(`生成失败 [${r.code}] ${r.message}`, true);
+      if (r.data === 0) {
+        const all = (await req(PROD, '/dispatch')).data || [];
+        toast(`该批工单已有 ${all.length} 条派工单，不会重复生成；已切换为查看现有派工`, false, 6000);
+        $('dispatchTask').value = '';
+        await loadDispatch();
+        return;
+      }
       toast(`本次新增 ${r.data} 条派工单（已存在的不会重复生成）`);
       await loadDispatch();
     });
