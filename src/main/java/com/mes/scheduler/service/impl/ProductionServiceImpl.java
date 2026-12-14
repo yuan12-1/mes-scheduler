@@ -213,6 +213,8 @@ public class ProductionServiceImpl implements ProductionService {
 
         r.setChecked(1);
         reportMapper.updateById(r);
+        audit("CHECK", "质检 " + q.getCheckNo() + " 报工单 " + r.getReportNo()
+                + " 送检 " + should + " 合格 " + pass + " 不合格 " + fail, dto.getChecker());
         log.info("质检完成 报工单={} 送检={} 合格={} 不合格={}", r.getReportNo(), should, pass, fail);
         return q.getCheckNo();
     }
@@ -277,6 +279,7 @@ public class ProductionServiceImpl implements ProductionService {
                 orderMapper.updateById(order);
             }
         }
+        audit("INBOUND", "入库 " + in.getInNo() + " 质检单 " + q.getCheckNo() + " 数量 " + qty, dto.getWarehouse());
         log.info("入库完成 质检单={} 入库单={} 数量={}", q.getCheckNo(), in.getInNo(), qty);
         return in.getInNo();
     }
