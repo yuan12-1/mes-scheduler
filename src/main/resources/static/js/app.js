@@ -19,13 +19,43 @@
 
   const STATUS_TEXT = { 0: '待报工', 1: '部分报工', 2: '已完工' };
   const PALETTE = ['#2563eb', '#0891b2', '#7c3aed', '#db2777', '#ea580c', '#059669', '#4f46e5', '#b45309'];
+  const AUTH = '/api/auth';
+  let TOKEN = localStorage.getItem('mes_token') || '';
+  let USER = JSON.parse(localStorage.getItem('mes_user') || 'null');
 
   /* ---------------- 基础 ---------------- */
   async function req(base, path, options = {}) {
-    const res = await fetch(base + path, { headers: { 'Content-Type': 'application/json' }, ...options });
+    const headers = { 'Content-Type': 'application/json', ...(TOKEN ? { Authorization: 'Bearer ' + TOKEN } : {}) };
+    const res = await fetch(base + path, { headers, ...options });
+    if (res.status === 401) {
+      clearAuth();
+      showLogin('登录已过期，请重新登录');
+      throw new Error('未登录');
+    }
     const body = await res.json();
     if (!res.ok) throw new Error('HTTP ' + res.status);
     return body;
+  }
+
+  function showLogin(msg) {
+    $('loginMask').classList.remove('hidden');
+    $('userBox').style.display = 'none';
+    $('btnLogout').style.display = 'none';
+    if (msg) toast(msg, true);
+  }
+
+  function clearAuth() {
+    TOKEN = ''; USER = null;
+    localStorage.removeItem('mes_token');
+    localStorage.removeItem('mes_user');
+  }
+
+  function setUser(u) {
+    USER = u;
+    localStorage.setItem('mes_user', JSON.stringify(u));
+    $('userBox').textContent = `${u.displayName || u.username} · ${u.role}`;
+    $('userBox').style.display = '';
+    $('btnLogout').style.display = '';
   }
 
   function toast(msg, isError = false, ms = 3800) {
@@ -663,11 +693,13 @@
     $('modal').addEventListener('click', (e) => { if (e.target.id === 'modal') closeModal(); });
   }
 
-  async function boot() {
+  let bound = false;
+
+  async function startApp() {
     try {
       await loadOrders();
       await loadTasks();
-      bind();
+      if (!bound) { bind(); bound = true; }
       $('health').textContent = '服务在线';
       $('health').className = 'pill pill-ok';
       const qp = new URLSearchParams(location.search);
@@ -692,6 +724,49 @@
     }
   }
 
+  async function doLogin() {
+    const username = $('loginUser').value.trim();
+    const password = $('loginPwd').value;
+    if (!username || !password) return toast('请输入用户名和密码', true);
+    try {
+      const res = await fetch(AUTH + '/login', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password }),
+      });
+      const body = await res.json();
+      if (body.code !== 0) return toast(`登录失败：${body.message}`, true);
+      TOKEN = body.data.token;
+      localStorage.setItem('mes_token', TOKEN);
+      setUser(body.data);
+      $('loginMask').classList.add('hidden');
+      $('loginPwd').value = '';
+      await startApp();
+    } catch (e) {
+      toast('登录请求失败：' + e.message, true);
+    }
+  }
+
+  function bindAuth() {
+    $('btnLogin').addEventListener('click', doLogin);
+    $('loginPwd').addEventListener('keydown', (e) => { if (e.key === 'Enter') doLogin(); });
+    $('btnLogout').addEventListener('click', () => {
+      clearAuth();
+      location.reload();
+    });
+  }
+
   window.MES = { report: reportModal, check: checkModal, inbound: inboundAction, equip: setEquipStatus, saveRate };
-  boot();
+
+  (async function bootstrapAuth() {
+    bindAuth();
+    if (!TOKEN) { showLogin(); return; }
+    try {
+      const me = await req(AUTH, '/me');
+      setUser(me.data);
+      $('loginMask').classList.add('hidden');
+      await startApp();
+    } catch (e) {
+      showLogin();
+    }
+  })();
 })();

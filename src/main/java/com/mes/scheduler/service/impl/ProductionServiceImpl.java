@@ -35,6 +35,8 @@ import com.mes.scheduler.vo.ReportRecordVO;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -408,6 +410,7 @@ public class ProductionServiceImpl implements ProductionService {
     }
 
     @Override
+    @Cacheable(value = "pieceRates", key = "'all'")
     public List<java.util.Map<String, Object>> pieceRates() {
         return jdbc.queryForList("""
                 SELECT p.process_code, MIN(p.process_name) AS process_name,
@@ -420,6 +423,7 @@ public class ProductionServiceImpl implements ProductionService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
+    @CacheEvict(value = "pieceRates", allEntries = true)
     public void updatePieceRate(String processCode, BigDecimal unitPrice) {
         if (unitPrice == null || unitPrice.compareTo(BigDecimal.ZERO) <= 0
                 || unitPrice.compareTo(new BigDecimal("9999")) > 0) {

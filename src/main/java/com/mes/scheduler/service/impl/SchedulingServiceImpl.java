@@ -40,6 +40,8 @@ import com.mes.scheduler.vo.SchedResultItemVO;
 import com.mes.scheduler.vo.SchedTaskCreateVO;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -227,12 +229,14 @@ public class SchedulingServiceImpl implements SchedulingService {
     }
 
     @Override
+    @Cacheable(value = "equipment", key = "'all'")
     public List<Equipment> listEquipments() {
         return equipmentMapper.selectList(new LambdaQueryWrapper<Equipment>()
                 .orderByAsc(Equipment::getEquipCode));
     }
 
     @Override
+    @CacheEvict(value = "equipment", allEntries = true)
     public void updateEquipmentStatus(Long id, Integer status) {
         Equipment eq = equipmentMapper.selectById(id);
         if (eq == null) {

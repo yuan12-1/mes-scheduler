@@ -19,6 +19,8 @@
 | 质检入库 | 全检开单、成品入库、订单进度回写、已质检/已入库查询 |
 | 计件薪资 | 合格数 × 工序工价；按人员/班次/时间段汇总与明细；工价在线维护 |
 | 报表与审计 | 订单交付、质检合格率、工资总额、工单全链路追溯、操作审计 |
+| 登录认证 | JWT（HS256）+ BCrypt；`/api/**` 除登录外统一拦截；工价修改仅 ADMIN |
+| 缓存 | Caffeine + Spring Cache：设备列表、计件工价缓存 10 分钟；写操作主动失效；`/cache-stats` 查看命中率 |
 
 ## 快速启动
 
@@ -26,9 +28,11 @@
    - `sql/schema.sql`
    - `sql/exp3_chain.sql`
    - `sql/exp3_upgrade.sql`
+   - `sql/auth_cache.sql`
 2. 修改 `src/main/resources/application.yml` 的数据库账号密码（默认 `root/123456`、库 `tencent_mes`）
 3. 启动：`mvn spring-boot:run` 或 `mvn -DskipTests package && java -jar target/mes-scheduler-1.0.0.jar`
 4. 浏览器打开 `http://localhost:8080/`
+5. 登录账号（首次启动自动初始化）：`admin / 123456`（管理员）、`planner / 123456`（排产员，不能改工价）、`worker / 123456`（操作工）
 
 演示顺序：排产（5 单 25 条）→ 派工 → 报工（填工时/异常）→ 质检 → 入库 → 薪资（按班次/日期筛选、改工价）→ 报表（链路追溯/审计）。
 
@@ -56,7 +60,8 @@ postman         接口测试集合
 - 执行：`POST /api/production/dispatch/{taskId}`、`POST /api/production/report`、`GET /api/production/reports`
 - 质检入库：`GET /pending-check`、`POST /check`、`GET /pending-inbound`、`POST /inbound`、`GET /checked`、`GET /inbound-list`
 - 薪资：`GET /payroll`、`GET /payroll/details`、`GET /piece-rates`、`PUT /piece-rates/{processCode}`
-- 报表：`GET /summary`、`GET /chain`、`GET /audit-logs`
+- 报表：`GET /summary`、`GET /chain`、`GET /audit-logs`、`GET /cache-stats`
+- 认证：`POST /api/auth/login`、`GET /api/auth/me`（其余接口需 `Authorization: Bearer <token>`）
 
 ## 数据库脚本说明
 

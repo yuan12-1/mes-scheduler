@@ -5,6 +5,8 @@ import com.mes.scheduler.dto.CheckCreateDTO;
 import com.mes.scheduler.dto.InboundCreateDTO;
 import com.mes.scheduler.dto.ReportCreateDTO;
 import com.mes.scheduler.service.ProductionService;
+import com.github.benmanes.caffeine.cache.stats.CacheStats;
+import org.springframework.cache.CacheManager;
 import com.mes.scheduler.vo.CheckedVO;
 import com.mes.scheduler.vo.DispatchVO;
 import com.mes.scheduler.vo.InboundRecordVO;
@@ -40,6 +42,7 @@ import java.util.Map;
 public class ProductionController {
 
     private final ProductionService productionService;
+    private final CacheManager cacheManager;
 
     /** 由排产结果生成派工单 */
     @PostMapping("/dispatch/{taskId}")
@@ -136,7 +139,11 @@ public class ProductionController {
 
     /** 修改计件工价（只做计件） */
     @PutMapping("/piece-rates/{processCode}")
-    public R<Void> updatePieceRate(@PathVariable String processCode, @RequestBody Map<String, Object> body) {
+    public R<Void> updatePieceRate(@PathVariable String processCode, @RequestBody Map<String, Object> body,
+                                   jakarta.servlet.http.HttpServletRequest req) {
+        if (!"ADMIN".equals(req.getAttribute("role"))) {
+            return R.fail(40301, "仅管理员可修改工价");
+        }
         Object v = body.get("unitPrice");
         if (v == null) {
             return R.fail(40003, "unitPrice 不能为空");
@@ -149,6 +156,24 @@ public class ProductionController {
     @GetMapping("/audit-logs")
     public R<List<Map<String, Object>>> auditLogs() {
         return R.ok(productionService.auditLogs());
+    }
+
+    /** 缓存命中统计：给性能优化提供证据 */
+    @GetMapping("/cache-stats")
+    public R<Map<String, Object>> cacheStats() {
+        Map<String, Object> out = new java.util.LinkedHashMap<>();
+        cacheManager.getCacheNames().forEach(name -> {
+            var cache = cacheManager.getCache(name);
+            if (cache instanceof org.springframework.cache.caffeine.CaffeineCache cc) {
+                CacheStats st = cc.getNativeCache().stats();
+                Map<String, Object> m = new java.util.LinkedHashMap<>();
+                m.put("hitCount", st.hitCount());
+                m.put("missCount", st.missCount());
+                m.put("hitRate", String.format("%.1f%%", st.hitRate() * 100));
+                out.put(name, m);
+            }
+        });
+        return R.ok(out);
     }
 
     /** 报表总览：订单、工单、派工、报工、质检、入库、工资 */
