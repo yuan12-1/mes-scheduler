@@ -34,6 +34,13 @@ public class AuthInterceptor implements HandlerInterceptor {
                 req.setAttribute("username", claims.get("sub"));
                 req.setAttribute("role", claims.get("role"));
                 req.setAttribute("displayName", claims.get("name"));
+                String role = String.valueOf(claims.get("role"));
+                if (!allow(req.getMethod(), req.getRequestURI(), role)) {
+                    resp.setStatus(403);
+                    resp.setContentType("application/json;charset=UTF-8");
+                    resp.getWriter().write(om.writeValueAsString(R.fail(40301, "当前角色无权执行该操作")));
+                    return false;
+                }
                 return true;
             }
         }
@@ -41,6 +48,27 @@ public class AuthInterceptor implements HandlerInterceptor {
         resp.setContentType("application/json;charset=UTF-8");
         R<Void> body = R.fail(40101, "未登录或登录已过期");
         resp.getWriter().write(om.writeValueAsString(body));
+        return false;
+    }
+
+    /** 写操作按角色控制：admin 全部；planner 可排产/派工/报工/质检入库；worker 只能报工。 */
+    private boolean allow(String method, String uri, String role) {
+        if ("GET".equalsIgnoreCase(method) || "OPTIONS".equalsIgnoreCase(method)) {
+            return true;
+        }
+        if ("ADMIN".equals(role)) {
+            return true;
+        }
+        if (uri.startsWith("/api/production/report")) {
+            return "PLANNER".equals(role) || "WORKER".equals(role);
+        }
+        if ("PLANNER".equals(role)) {
+            if (uri.startsWith("/api/sched/")) return true;
+            if (uri.startsWith("/api/production/dispatch/")) return true;
+            if (uri.startsWith("/api/production/check")) return true;
+            if (uri.startsWith("/api/production/inbound")) return true;
+            return false;
+        }
         return false;
     }
 }

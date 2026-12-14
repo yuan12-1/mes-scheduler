@@ -56,6 +56,25 @@
     $('userBox').textContent = `${u.displayName || u.username} · ${u.role}`;
     $('userBox').style.display = '';
     $('btnLogout').style.display = '';
+    applyRoleUI();
+  }
+
+  function allowedPages() {
+    const role = (USER && USER.role) || 'WORKER';
+    if (role === 'WORKER') return ['dispatch', 'payroll'];
+    return ['sched', 'dispatch', 'qc', 'equipment', 'payroll', 'report'];
+  }
+
+  function applyRoleUI() {
+    const role = (USER && USER.role) || 'WORKER';
+    const allowed = allowedPages();
+    document.querySelectorAll('.tab').forEach((t) => {
+      t.style.display = allowed.includes(t.dataset.page) ? '' : 'none';
+    });
+    const rateCard = $('rateCard');
+    if (rateCard) rateCard.style.display = role === 'ADMIN' ? '' : 'none';
+    const btnDispatch = $('btnDispatch');
+    if (btnDispatch) btnDispatch.style.display = role === 'WORKER' ? 'none' : '';
   }
 
   function toast(msg, isError = false, ms = 3800) {
@@ -710,8 +729,10 @@
         $('taskSelect').value = target;
         await showTask(target);
       }
-      const page = qp.get('page');
-      if (page) await switchPage(page);
+      const allowed = allowedPages();
+      let page = qp.get('page');
+      if (!page || !allowed.includes(page)) page = (USER && USER.role === 'WORKER') ? 'dispatch' : 'sched';
+      if (page !== 'sched') await switchPage(page);
       const chainNo = qp.get('chain');
       if (chainNo) {
         $('chainOrder').value = chainNo;
