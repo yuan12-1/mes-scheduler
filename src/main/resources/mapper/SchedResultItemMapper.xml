@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.mes.scheduler.mapper.SchedResultItemMapper">
+
+    <!--
+      按结果主表 ID 取工序计划明细。
+      一条 SQL 联三张表，取回甘特图需要的工单号、工序名、设备编号，
+      避免“先查明细再逐条查主数据”造成的 N+1。
+      走 idx_result (result_id, plan_start) 覆盖排序。
+    -->
+    <select id="selectItemsByResultId"
+            resultType="com.mes.scheduler.vo.SchedResultItemVO">
+        SELECT i.id            AS id,
+               w.work_order_no AS workOrderNo,
+               p.seq_no        AS seqNo,
+               p.process_name  AS processName,
+               e.equip_code    AS equipCode,
+               i.employee_no   AS employeeNo,
+               i.plan_start    AS planStart,
+               i.plan_end      AS planEnd,
+               i.sort_key      AS sortKey,
+               i.rule_applied  AS ruleApplied,
+               i.conflict_desc AS conflictDesc
+        FROM t_sched_result_item i
+                 LEFT JOIN t_work_order w ON w.id = i.work_order_id
+                 LEFT JOIN t_process p ON p.id = i.process_id
+                 LEFT JOIN t_equipment e ON e.id = i.equip_id
+        WHERE i.result_id = #{resultId}
+        ORDER BY i.plan_start, e.equip_code
+    </select>
+
+</mapper>

@@ -1,0 +1,37 @@
+$kind: http-request
+description: 预期 code=0，可排 3 张、挂起 0 张
+url: http://localhost:8080/api/sched/task
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "taskName": "2026-11 第4周批量排产",
+      "strategyType": "RULE_HEURISTIC",
+      "orderIds": [
+        "WO-2026-1121",
+        "WO-2026-1122",
+        "WO-2026-1123"
+      ],
+      "params": {
+        "priorityWeight": 1.0,
+        "eddWeight": 1.0,
+        "crThreshold": 1.0,
+        "timeGranularityMin": 30,
+        "setupSameColorMin": 12,
+        "setupChangeColorMin": 48,
+        "softWeights": {
+          "sameMaterial": 0.35,
+          "urgent24h": 0.25,
+          "lineBalance": 0.2,
+          "wipCompact": 0.1,
+          "overtimeCost": 0.1,
+          "bottleneckUtil": 0.05
+        }
+      },
+      "lockBaseTime": "2026-11-21T08:00:00",
+      "operator": "planner01"
+    }
+order: 1000

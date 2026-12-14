@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>箱包 MES · 生产执行工作台</title>
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="logo">MES</span>
+    <div>
+      <h1>箱包制造 · 生产执行工作台</h1>
+      <p class="sub">订单 → 工单 → 排产 → 派工 → 报工 → 质检 → 入库 → 薪资</p>
+    </div>
+  </div>
+  <nav class="tabs" id="tabs">
+    <button class="tab active" data-page="sched">排产</button>
+    <button class="tab" data-page="dispatch">派工</button>
+    <button class="tab" data-page="qc">质检入库</button>
+    <button class="tab" data-page="equipment">设备</button>
+    <button class="tab" data-page="payroll">薪资</button>
+    <button class="tab" data-page="report">报表</button>
+  </nav>
+  <div class="topbar-right">
+    <span id="health" class="pill pill-wait">连接中…</span>
+  </div>
+</header>
+
+<main>
+  <!-- ============ 排产 ============ -->
+  <section id="page-sched" class="page active layout">
+    <section class="panel panel-input">
+      <h2>1. 选择工单 <span class="hint" id="orderHint"></span></h2>
+      <div class="order-table-wrap">
+        <table class="order-table">
+          <thead>
+          <tr><th><input type="checkbox" id="checkAll"></th><th>工单号</th><th>优先级</th><th>交期</th><th>颜色</th></tr>
+          </thead>
+          <tbody id="orderBody"></tbody>
+        </table>
+      </div>
+
+      <h2>2. 策略与参数</h2>
+      <div class="field">
+        <label>策略</label>
+        <div class="seg" id="strategySeg">
+          <button type="button" class="seg-btn active" data-value="RULE_HEURISTIC">混合策略</button>
+          <button type="button" class="seg-btn" data-value="EDD_PURE">纯 EDD 对照</button>
+        </div>
+      </div>
+      <div class="grid2">
+        <div class="field"><label>CR 阈值</label><input id="crThreshold" type="number" step="0.05" min="0.5" max="1" value="0.8"></div>
+        <div class="field"><label>时间粒度</label><select id="granularity"><option value="30">30 分钟</option><option value="60">60 分钟</option></select></div>
+        <div class="field"><label>同色换型（分）</label><input id="setupSame" type="number" min="0" value="12"></div>
+        <div class="field"><label>换色换型（分）</label><input id="setupChange" type="number" min="0" value="48"></div>
+      </div>
+      <div class="field"><label>排产起点（冻结边界）</label><input id="lockBaseTime" type="datetime-local" value="2026-11-21T08:00"></div>
+      <div class="field"><label>任务名</label><input id="taskName" type="text" placeholder="留空自动生成"></div>
+
+      <div class="actions">
+        <button id="btnRun" class="btn btn-primary">创建并执行排产</button>
+        <button id="btnDemoError" class="btn btn-ghost" title="用非法粒度触发参数校验">演示异常</button>
+      </div>
+      <p class="tip">提示：同策略、同工单范围 5 分钟内重复提交会命中幂等（40901）。</p>
+    </section>
+
+    <section class="panel panel-result">
+      <div class="result-head">
+        <div>
+          <h2 id="resTaskNo">—</h2>
+          <p class="sub" id="resMeta">选择或执行一次排产查看结果</p>
+        </div>
+        <div class="head-tools">
+          <label class="history">历史任务
+            <select id="taskSelect"><option value="">— 选择 —</option></select>
+          </label>
+          <span id="resStrategy" class="pill"></span>
+        </div>
+      </div>
+
+      <div class="kpis">
+        <div class="kpi"><span>总工期</span><strong id="kpiMakespan">—</strong><em>小时</em></div>
+        <div class="kpi"><span>设备利用率</span><strong id="kpiUtil">—</strong><em>%</em></div>
+        <div class="kpi"><span>按期 / 延期</span><strong id="kpiOnTime">—</strong><em>单</em></div>
+        <div class="kpi"><span>换型次数</span><strong id="kpiSetup">—</strong><em>次</em></div>
+        <div class="kpi"><span>冲突</span><strong id="kpiConflict">—</strong><em>条</em></div>
+        <div class="kpi"><span>接口耗时</span><strong id="kpiCost">—</strong><em>ms</em></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h3>设备甘特图</h3>
+          <div class="legend"><span class="lg lg-day"></span>白班 08:00–16:00
+            <span class="lg lg-night"></span>晚班 17:00–00:30</div>
+        </div>
+        <div id="gantt" class="gantt"><p class="hint" style="padding:20px">暂无结果</p></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h3>工序明细 <span class="hint" id="itemCount"></span></h3>
+          <div class="filters">
+            <select id="filterWo"><option value="">全部工单</option></select>
+            <select id="filterEquip"><option value="">全部设备</option></select>
+            <input id="filterDate" type="date">
+            <button id="btnFilterReset" class="btn btn-ghost" style="padding:5px 10px">重置</button>
+          </div>
+        </div>
+        <div class="items-wrap">
+          <table class="items-table">
+            <thead>
+            <tr><th>工单</th><th>工序</th><th>设备</th><th>人员</th><th>开始</th><th>结束</th><th>命中规则</th><th>排序键</th><th>冲突说明</th></tr>
+            </thead>
+            <tbody id="itemBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div id="conflictCard" class="card hidden">
+        <h3>冲突说明 <span class="hint" id="conflictCount"></span></h3>
+        <div class="items-wrap">
+          <table class="items-table">
+            <thead><tr><th>工单</th><th>工序</th><th>冲突原因</th></tr></thead>
+            <tbody id="conflictBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div id="suspendCard" class="card hidden">
+        <h3>挂起工单</h3>
+        <ul id="suspendList" class="suspend"></ul>
+      </div>
+    </section>
+  </section>
+
+  <!-- ============ 派工 ============ -->
+  <section id="page-dispatch" class="page">
+    <div class="panel">
+      <div class="page-head">
+        <div>
+          <h2>派工执行</h2>
+          <p class="sub">派工单只能由排产明细生成；报工数量不得超过派工数量。</p>
+        </div>
+        <div class="toolbar">
+          <label class="history">排产任务
+            <select id="dispatchTask"><option value="">— 选择 —</option></select>
+          </label>
+          <button id="btnDispatch" class="btn btn-primary">由排产生成派工</button>
+          <button id="btnRefreshDispatch" class="btn btn-ghost">刷新</button>
+        </div>
+      </div>
+
+      <div class="stat-row" id="dispatchStats"></div>
+
+      <div class="items-wrap" style="max-height:520px">
+        <table class="items-table">
+          <thead>
+          <tr><th>派工单</th><th>订单</th><th>工单</th><th>工序</th><th>设备</th><th>人员</th><th>计划开始</th><th>派工数</th><th>已报工</th><th>状态</th><th>操作</th></tr>
+          </thead>
+          <tbody id="dispatchBody"></tbody>
+        </table>
+      </div>
+
+      <div class="card" style="margin-top:16px">
+        <div class="card-head">
+          <h3>报工记录 <span class="hint" id="reportCount"></span></h3>
+          <div class="filters">
+            <input id="rWo" placeholder="工单号" style="width:110px">
+            <input id="rEmp" placeholder="员工号" style="width:90px">
+            <select id="rShift"><option value="">全部班次</option><option value="DAY">白班</option><option value="NIGHT">晚班</option></select>
+            <input id="rFrom" type="date"><span class="hint">至</span><input id="rTo" type="date">
+            <label class="hint"><input type="checkbox" id="rExc"> 仅异常</label>
+            <button id="btnReportQuery" class="btn btn-ghost" style="padding:5px 10px">查询</button>
+          </div>
+        </div>
+        <div class="items-wrap" style="max-height:280px">
+          <table class="items-table">
+            <thead><tr><th>报工单</th><th>工单</th><th>工序</th><th>员工</th><th>班次</th><th>合格</th><th>不良</th><th>报废</th><th>工时</th><th>金额</th><th>报工时间</th><th>异常</th></tr></thead>
+            <tbody id="reportBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 质检入库 ============ -->
+  <section id="page-qc" class="page">
+    <div class="qc-grid">
+      <div class="panel">
+        <div class="page-head">
+          <div><h2>待质检</h2><p class="sub">全检口径：合格 + 不合格 = 报工合格 + 报工不良。</p></div>
+          <button id="btnRefreshQc" class="btn btn-ghost">刷新</button>
+        </div>
+        <div class="items-wrap" style="max-height:300px">
+          <table class="items-table">
+            <thead><tr><th>报工单</th><th>工单</th><th>工序</th><th>报工</th><th>合格 / 不良</th><th>操作</th></tr></thead>
+            <tbody id="checkBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="page-head">
+          <div><h2>待入库</h2><p class="sub">入库数量 = 质检合格数量；末道工序入库才回写订单进度。</p></div>
+        </div>
+        <div class="items-wrap" style="max-height:300px">
+          <table class="items-table">
+            <thead><tr><th>质检单</th><th>工单</th><th>工序</th><th>送检</th><th>合格</th><th>操作</th></tr></thead>
+            <tbody id="inboundBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="page-head">
+          <div><h2>已质检</h2><p class="sub">已开质检单的记录；状态列区分“待入库 / 已入库”。</p></div>
+        </div>
+        <div class="items-wrap" style="max-height:300px">
+          <table class="items-table">
+            <thead><tr><th>质检单</th><th>工单</th><th>工序</th><th>送检</th><th>合格 / 不合格</th><th>状态</th></tr></thead>
+            <tbody id="checkedBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="page-head">
+          <div><h2>已入库</h2><p class="sub">成品入库单，数量等于质检合格数；可反查订单与工单。</p></div>
+        </div>
+        <div class="items-wrap" style="max-height:300px">
+          <table class="items-table">
+            <thead><tr><th>入库单</th><th>订单</th><th>工单</th><th>工序</th><th>数量</th><th>时间</th></tr></thead>
+            <tbody id="inboundListBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 设备 ============ -->
+  <section id="page-equipment" class="page">
+    <div class="panel">
+      <div class="page-head">
+        <div><h2>设备状态</h2><p class="sub">排产只取“可用”设备；维护或停用会让候选变少，严重时工序记冲突并跳过。</p></div>
+        <button id="btnRefreshEq" class="btn btn-ghost">刷新</button>
+      </div>
+      <div class="items-wrap" style="max-height:520px">
+        <table class="items-table">
+          <thead><tr><th>设备编码</th><th>类型</th><th>规格</th><th>车间</th><th>瓶颈</th><th>状态</th><th>操作</th></tr></thead>
+          <tbody id="equipBody"></tbody>
+        </table>
+      </div>
+      <p class="tip">演示建议：停用唯一的裁断机 CUT-01，再回排产页执行任务，可看到“冲突 5 条、明细 0 条”；恢复后重跑即恢复 25 条。</p>
+    </div>
+  </section>
+
+  <!-- ============ 薪资 ============ -->
+  <section id="page-payroll" class="page">
+    <div class="panel">
+      <div class="page-head">
+        <div><h2>计件薪资</h2><p class="sub">只按合格报工 × 工价核算；不良与报废不计薪。</p></div>
+        <button id="btnRefreshPayroll" class="btn btn-ghost">刷新</button>
+      </div>
+      <div class="filters" style="margin-bottom:12px">
+        <input id="pEmp" placeholder="员工号" style="width:90px">
+        <select id="pShift"><option value="">全部班次</option><option value="DAY">白班</option><option value="NIGHT">晚班</option></select>
+        <input id="pFrom" type="date"><span class="hint">至</span><input id="pTo" type="date">
+        <button id="btnPayrollQuery" class="btn btn-ghost" style="padding:5px 10px">查询</button>
+        <button id="btnPayrollReset" class="btn btn-ghost" style="padding:5px 10px">重置</button>
+      </div>
+      <div class="stat-row" id="payrollStats"></div>
+      <div class="items-wrap">
+        <table class="items-table">
+          <thead><tr><th>员工</th><th>姓名</th><th>合格数</th><th>不良数</th><th>报废数</th><th>工时</th><th>计件金额（元）</th></tr></thead>
+          <tbody id="payrollBody"></tbody>
+        </table>
+      </div>
+
+      <div class="card" style="margin-top:16px">
+        <h3>薪资明细 <span class="hint" id="payrollDetailCount"></span></h3>
+        <div class="items-wrap" style="max-height:260px">
+          <table class="items-table">
+            <thead><tr><th>报工单</th><th>员工</th><th>工单</th><th>工序</th><th>合格</th><th>工时</th><th>班次</th><th>单价</th><th>金额</th><th>时间</th></tr></thead>
+            <tbody id="payrollDetailBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:16px">
+        <h3>计件工价维护</h3>
+        <div class="items-wrap">
+          <table class="items-table">
+            <thead><tr><th>工序编码</th><th>工序名称</th><th>单价（元/件）</th><th>操作</th></tr></thead>
+            <tbody id="rateBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 报表 ============ -->
+  <section id="page-report" class="page">
+    <div class="panel">
+      <div class="page-head">
+        <div><h2>全链路报表</h2><p class="sub">订单交付、派工进度、质检合格率与工资总额；支持单张工单追溯。</p></div>
+        <button id="btnRefreshReport" class="btn btn-ghost">刷新</button>
+      </div>
+
+      <div class="kpi-grid" id="reportKpis"></div>
+
+      <div class="report-grid">
+        <div class="card">
+          <h3>派工状态分布</h3>
+          <div id="dispatchBars" class="bars"></div>
+        </div>
+        <div class="card">
+          <h3>单张工单追溯</h3>
+          <div class="chain-query">
+            <select id="chainOrder"><option value="">选择工单</option></select>
+            <button id="btnChain" class="btn btn-primary">查链路</button>
+          </div>
+          <div id="chainList" class="chain"></div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:16px">
+        <h3>订单交付进度</h3>
+        <div id="orderBars" class="bars"></div>
+      </div>
+
+      <div class="card" style="margin-top:16px">
+        <h3>操作审计 <span class="hint" id="auditCount"></span></h3>
+        <div class="items-wrap" style="max-height:240px">
+          <table class="items-table">
+            <thead><tr><th>时间</th><th>类型</th><th>内容</th><th>操作人</th></tr></thead>
+            <tbody id="auditBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- 弹窗 -->
+<div id="modal" class="modal hidden">
+  <div class="modal-box">
+    <div class="modal-head">
+      <h3 id="modalTitle">操作</h3>
+      <button id="modalClose" class="modal-close">×</button>
+    </div>
+    <div id="modalBody" class="modal-body"></div>
+    <div class="modal-foot">
+      <button id="modalCancel" class="btn btn-ghost">取消</button>
+      <button id="modalOk" class="btn btn-primary">提交</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast hidden"></div>
+<script src="js/app.js"></script>
+</body>
+</html>

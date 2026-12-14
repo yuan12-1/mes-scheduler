@@ -1,0 +1,22 @@
+$kind: http-request
+description: 预期 code=40003，含 traceId
+url: http://localhost:8080/api/sched/task
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "taskName": "时间粒度校验测试",
+      "strategyType": "RULE_HEURISTIC",
+      "orderIds": [
+        "WO-2026-1121"
+      ],
+      "params": {
+        "crThreshold": 1.0,
+        "timeGranularityMin": 25
+      },
+      "operator": "planner01"
+    }
+order: 2000

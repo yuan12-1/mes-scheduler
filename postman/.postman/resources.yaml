@@ -1,0 +1,7 @@
+# Use this workspace to collaborate
+workspace:
+  id: c225a726-7d79-48d0-818a-a2b8eb1375e1
+
+localResources:
+  collections:
+    - ../MES 排产接口测试
