@@ -17,7 +17,7 @@
 | 派工 | 由排产明细生成派工单，按工单+工序去重 |
 | 报工 | 按工序报工：合格/不良/报废、工时、班次、异常标记与说明；报工记录多条件查询 |
 | 质检入库 | 全检开单、成品入库、订单进度回写、已质检/已入库查询 |
-| 计件薪资 | 合格数 × 工序工价；按人员/班次/时间段汇总与明细；工价在线维护 |
+| 计件薪资 | 报工时快照当时工价与金额；按人员/班次/时间段汇总与明细；工价维护只影响后续新报工 |
 | 报表与审计 | 订单交付、质检合格率、工资总额、工单全链路追溯、操作审计 |
 | 登录认证 | JWT（HS256）+ BCrypt；`/api/**` 除登录外统一拦截；工价修改仅 ADMIN |
 | 缓存 | Caffeine + Spring Cache：设备列表、计件工价缓存 10 分钟；写操作主动失效；`/cache-stats` 查看命中率 |
@@ -30,7 +30,9 @@
    - `sql/exp3_upgrade.sql`
    - `sql/auth_cache.sql`
    - `sql/worker_bind.sql`（worker 绑定 E001；全新库可直接用 auth_cache 已含 employee_no 字段）
+   - `sql/price_snapshot.sql`（报工快照工价/金额，改价只影响之后的新报工）
    - `sql/worker_bind.sql`（worker 绑定 E001；全新库可直接用 auth_cache 已含 employee_no 字段）
+   - `sql/price_snapshot.sql`（报工快照工价/金额，改价只影响之后的新报工）
 2. 修改 `src/main/resources/application.yml` 的数据库账号密码（默认 `root/123456`、库 `tencent_mes`）
 3. 启动：`mvn spring-boot:run` 或 `mvn -DskipTests package && java -jar target/mes-scheduler-1.0.0.jar`
 4. 浏览器打开 `http://localhost:8080/`
