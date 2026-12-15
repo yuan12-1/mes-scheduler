@@ -50,10 +50,14 @@
     localStorage.removeItem('mes_user');
   }
 
+  const ROLE_TEXT = { ADMIN: '管理员', PLANNER: '排产员', WORKER: '工人' };
+
   function setUser(u) {
     USER = u;
     localStorage.setItem('mes_user', JSON.stringify(u));
-    $('userBox').textContent = `${u.displayName || u.username} · ${u.role}`;
+    const roleLabel = ROLE_TEXT[u.role] || u.role;
+    const who = (u.displayName || u.username) + (u.employeeNo ? `（${u.employeeNo}）` : '');
+    $('userBox').textContent = `${who} · ${roleLabel}`;
     $('userBox').style.display = '';
     $('btnLogout').style.display = '';
     applyRoleUI();
@@ -75,6 +79,10 @@
     if (rateCard) rateCard.style.display = role === 'ADMIN' ? '' : 'none';
     const btnDispatch = $('btnDispatch');
     if (btnDispatch) btnDispatch.style.display = role === 'WORKER' ? 'none' : '';
+    const pEmp = $('pEmp');
+    if (pEmp) pEmp.style.display = role === 'WORKER' ? 'none' : '';
+    const rEmp = $('rEmp');
+    if (rEmp) rEmp.style.display = role === 'WORKER' ? 'none' : '';
   }
 
   function toast(msg, isError = false, ms = 3800) {
@@ -442,7 +450,10 @@
       { name: 'exceptionFlag', label: '是否异常', type: 'select', value: 0,
         options: [{ value: 0, label: '正常' }, { value: 1, label: '异常（需说明）' }] },
       { name: 'exceptionNote', label: '异常说明', type: 'text', value: '' },
-      { name: 'reporter', label: '报工人', type: 'text', value: 'E003' },
+      { name: 'reporter', label: '报工人',
+        type: 'text',
+        value: (USER && USER.employeeNo) || 'E003',
+        readonly: USER && USER.role === 'WORKER' },
     ], `本单还可报 ${remain} 件；合格 + 不良 + 报废不得超过该数量；工时按本批实际投入填写。`, async (data) => {
       if (data.exceptionFlag === 1 && !data.exceptionNote.trim()) {
         return toast('标记异常时必须填写异常说明', true);

@@ -5,5 +5,6 @@ CREATE TABLE IF NOT EXISTS sys_user (
   password_hash VARCHAR(100) NOT NULL,
   display_name VARCHAR(32) NOT NULL,
   role VARCHAR(16) NOT NULL,
+  employee_no VARCHAR(32) NULL,
   status TINYINT NOT NULL DEFAULT 1
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

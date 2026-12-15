@@ -131,9 +131,18 @@ public class ProductionServiceImpl implements ProductionService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public String report(ReportCreateDTO dto) {
+        return report(dto, null);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public String report(ReportCreateDTO dto, String employeeScope) {
         Dispatch d = dispatchMapper.selectById(dto.getDispatchId());
         if (d == null) {
             throw BizException.paramInvalid("派工单不存在：" + dto.getDispatchId());
+        }
+        if (employeeScope != null && !employeeScope.equals(d.getEmployeeNo())) {
+            throw BizException.paramInvalid("只能为本人（" + employeeScope + "）的派工单报工");
         }
         int good = nvl(dto.getGoodQty());
         int defect = nvl(dto.getDefectQty());
@@ -166,7 +175,7 @@ public class ProductionServiceImpl implements ProductionService {
         r.setShiftCode(resolveShift(now));
         r.setExceptionFlag(exFlag);
         r.setExceptionNote(exFlag == 1 ? dto.getExceptionNote().trim() : null);
-        r.setReporter(dto.getReporter());
+        r.setReporter(employeeScope != null ? employeeScope : dto.getReporter());
         r.setReportTime(now);
         r.setChecked(0);
         reportMapper.insert(r);

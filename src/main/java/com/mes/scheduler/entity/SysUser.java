@@ -16,5 +16,7 @@ public class SysUser {
     private String displayName;
     /** ADMIN 管理员 / PLANNER 排产员 / WORKER 操作工 */
     private String role;
+    /** 绑定的员工号（工人账号用于数据隔离，如 E001） */
+    private String employeeNo;
     private Integer status;
 }

@@ -25,7 +25,7 @@ public class JwtUtil {
         this.om = om;
     }
 
-    public String create(Long uid, String username, String role, String displayName, long ttlSeconds) {
+    public String create(Long uid, String username, String role, String displayName, String employeeNo, long ttlSeconds) {
         try {
             long now = System.currentTimeMillis() / 1000;
             Map<String, Object> payload = new LinkedHashMap<>();
@@ -33,6 +33,7 @@ public class JwtUtil {
             payload.put("sub", username);
             payload.put("role", role);
             payload.put("name", displayName);
+            payload.put("emp", employeeNo);
             payload.put("iat", now);
             payload.put("exp", now + ttlSeconds);
             String h = b64("{\"alg\":\"HS256\",\"typ\":\"JWT\"}".getBytes(StandardCharsets.UTF_8));

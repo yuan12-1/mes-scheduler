@@ -29,10 +29,11 @@
    - `sql/exp3_chain.sql`
    - `sql/exp3_upgrade.sql`
    - `sql/auth_cache.sql`
+   - `sql/worker_bind.sql`（worker 绑定 E001；全新库可直接用 auth_cache 已含 employee_no 字段）
 2. 修改 `src/main/resources/application.yml` 的数据库账号密码（默认 `root/123456`、库 `tencent_mes`）
 3. 启动：`mvn spring-boot:run` 或 `mvn -DskipTests package && java -jar target/mes-scheduler-1.0.0.jar`
 4. 浏览器打开 `http://localhost:8080/`
-5. 登录账号（首次启动自动初始化）：`admin / 123456`（管理员）、`planner / 123456`（排产员，不能改工价）、`worker / 123456`（操作工）
+5. 登录账号（首次启动自动初始化）：`admin / 123456`（管理员）、`planner / 123456`（排产员，不能改工价）、`worker / 123456`（工人张伟 E001：只看到本人 5 张派工单与本人薪资，报工只能报本人派工单）
 
 演示顺序：排产（5 单 25 条）→ 派工 → 报工（填工时/异常）→ 质检 → 入库 → 薪资（按班次/日期筛选、改工价）→ 报表（链路追溯/审计）。
 

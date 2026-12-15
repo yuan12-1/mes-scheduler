@@ -34,6 +34,7 @@ public class AuthInterceptor implements HandlerInterceptor {
                 req.setAttribute("username", claims.get("sub"));
                 req.setAttribute("role", claims.get("role"));
                 req.setAttribute("displayName", claims.get("name"));
+                req.setAttribute("employeeNo", claims.get("emp"));
                 String role = String.valueOf(claims.get("role"));
                 if (!allow(req.getMethod(), req.getRequestURI(), role)) {
                     resp.setStatus(403);

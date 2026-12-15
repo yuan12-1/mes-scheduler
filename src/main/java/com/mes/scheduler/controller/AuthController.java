@@ -35,14 +35,20 @@ public class AuthController {
     /** 首次启动写入演示账号：admin/123456、planner/123456、worker/123456 */
     @PostConstruct
     public void seed() {
-        seedUser("admin", "管理员", "ADMIN");
-        seedUser("planner", "排产员", "PLANNER");
-        seedUser("worker", "操作工", "WORKER");
+        seedUser("admin", "管理员", "ADMIN", null);
+        seedUser("planner", "排产员", "PLANNER", null);
+        seedUser("worker", "张伟", "WORKER", "E001");
     }
 
-    private void seedUser(String username, String name, String role) {
-        Long n = userMapper.selectCount(new LambdaQueryWrapper<SysUser>().eq(SysUser::getUsername, username));
-        if (n != null && n > 0) {
+    private void seedUser(String username, String name, String role, String employeeNo) {
+        SysUser exist = userMapper.selectOne(new LambdaQueryWrapper<SysUser>()
+                .eq(SysUser::getUsername, username).last("LIMIT 1"));
+        if (exist != null) {
+            if (employeeNo != null && !employeeNo.equals(exist.getEmployeeNo())) {
+                exist.setEmployeeNo(employeeNo);
+                exist.setDisplayName(name);
+                userMapper.updateById(exist);
+            }
             return;
         }
         SysUser u = new SysUser();
@@ -50,6 +56,7 @@ public class AuthController {
         u.setPasswordHash(encoder.encode("123456"));
         u.setDisplayName(name);
         u.setRole(role);
+        u.setEmployeeNo(employeeNo);
         u.setStatus(1);
         userMapper.insert(u);
     }
@@ -66,12 +73,13 @@ public class AuthController {
         if (u.getStatus() == null || u.getStatus() != 1) {
             throw BizException.paramInvalid("账号已停用");
         }
-        String token = jwtUtil.create(u.getId(), u.getUsername(), u.getRole(), u.getDisplayName(), 8 * 3600);
+        String token = jwtUtil.create(u.getId(), u.getUsername(), u.getRole(), u.getDisplayName(), u.getEmployeeNo(), 8 * 3600);
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("token", token);
         data.put("username", u.getUsername());
         data.put("displayName", u.getDisplayName());
         data.put("role", u.getRole());
+        data.put("employeeNo", u.getEmployeeNo());
         data.put("expiresIn", 8 * 3600);
         return R.ok(data);
     }
@@ -82,6 +90,7 @@ public class AuthController {
         data.put("username", req.getAttribute("username"));
         data.put("displayName", req.getAttribute("displayName"));
         data.put("role", req.getAttribute("role"));
+        data.put("employeeNo", req.getAttribute("employeeNo"));
         return R.ok(data);
     }
 }

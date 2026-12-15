@@ -29,6 +29,9 @@ public interface ProductionService {
 
     String report(ReportCreateDTO dto);
 
+    /** 报工（工人账号限定本人派工单并强制报工人为本人） */
+    String report(ReportCreateDTO dto, String employeeScope);
+
     List<PendingCheckVO> pendingCheck();
 
     String check(CheckCreateDTO dto);

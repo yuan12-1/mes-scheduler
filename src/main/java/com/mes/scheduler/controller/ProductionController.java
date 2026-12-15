@@ -51,16 +51,28 @@ public class ProductionController {
         return R.ok(created);
     }
 
-    /** 派工单列表，可按任务过滤 */
+    /** 派工单列表，可按任务过滤；工人账号只看本人派工 */
     @GetMapping("/dispatch")
-    public R<List<DispatchVO>> dispatchList(@RequestParam(required = false) Long taskId) {
-        return R.ok(productionService.listDispatch(taskId));
+    public R<List<DispatchVO>> dispatchList(@RequestParam(required = false) Long taskId,
+                                            jakarta.servlet.http.HttpServletRequest req) {
+        List<DispatchVO> list = productionService.listDispatch(taskId);
+        String scope = workerScope(req);
+        if (scope != null) {
+            list.removeIf(d -> !scope.equals(d.getEmployeeNo()));
+        }
+        return R.ok(list);
     }
 
-    /** 报工 */
+    /** 报工：工人账号只能报本人派工单，报工人强制为本人 */
     @PostMapping("/report")
-    public R<String> report(@Valid @RequestBody ReportCreateDTO dto) {
-        return R.ok(productionService.report(dto));
+    public R<String> report(@Valid @RequestBody ReportCreateDTO dto,
+                            jakarta.servlet.http.HttpServletRequest req) {
+        return R.ok(productionService.report(dto, workerScope(req)));
+    }
+
+    private String workerScope(jakarta.servlet.http.HttpServletRequest req) {
+        return "WORKER".equals(req.getAttribute("role"))
+                ? (String) req.getAttribute("employeeNo") : null;
     }
 
     /** 待质检列表 */
@@ -107,7 +119,12 @@ public class ProductionController {
             @RequestParam(required = false) String shiftCode,
             @RequestParam(required = false) String from,
             @RequestParam(required = false) String to,
-            @RequestParam(required = false) Integer exceptionOnly) {
+            @RequestParam(required = false) Integer exceptionOnly,
+            jakarta.servlet.http.HttpServletRequest req) {
+        String scope = workerScope(req);
+        if (scope != null) {
+            employeeNo = scope;
+        }
         return R.ok(productionService.listReports(workOrderNo, employeeNo, shiftCode, from, to, exceptionOnly));
     }
 
@@ -117,7 +134,12 @@ public class ProductionController {
             @RequestParam(required = false) String employeeNo,
             @RequestParam(required = false) String shiftCode,
             @RequestParam(required = false) String from,
-            @RequestParam(required = false) String to) {
+            @RequestParam(required = false) String to,
+            jakarta.servlet.http.HttpServletRequest req) {
+        String scope = workerScope(req);
+        if (scope != null) {
+            employeeNo = scope;
+        }
         return R.ok(productionService.payroll(employeeNo, shiftCode, from, to));
     }
 
@@ -127,7 +149,12 @@ public class ProductionController {
             @RequestParam(required = false) String employeeNo,
             @RequestParam(required = false) String shiftCode,
             @RequestParam(required = false) String from,
-            @RequestParam(required = false) String to) {
+            @RequestParam(required = false) String to,
+            jakarta.servlet.http.HttpServletRequest req) {
+        String scope = workerScope(req);
+        if (scope != null) {
+            employeeNo = scope;
+        }
         return R.ok(productionService.payrollDetails(employeeNo, shiftCode, from, to));
     }
 
