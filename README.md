@@ -30,6 +30,7 @@
    - `sql/exp3_upgrade.sql`
    - `sql/auth_cache.sql`
    - `sql/worker_bind.sql`（worker 绑定 E001；全新库可直接用 auth_cache 已含 employee_no 字段）
+   - `sql/worker_bind.sql`（worker 绑定 E001；全新库可直接用 auth_cache 已含 employee_no 字段）
 2. 修改 `src/main/resources/application.yml` 的数据库账号密码（默认 `root/123456`、库 `tencent_mes`）
 3. 启动：`mvn spring-boot:run` 或 `mvn -DskipTests package && java -jar target/mes-scheduler-1.0.0.jar`
 4. 浏览器打开 `http://localhost:8080/`
