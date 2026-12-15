@@ -175,6 +175,10 @@ public class ProductionServiceImpl implements ProductionService {
         r.setShiftCode(resolveShift(now));
         r.setExceptionFlag(exFlag);
         r.setExceptionNote(exFlag == 1 ? dto.getExceptionNote().trim() : null);
+        // 报工即锁价：记录当时工价与金额，后续改价只影响新报工
+        BigDecimal price = currentPrice(d.getProcessId());
+        r.setUnitPrice(price);
+        r.setAmount(price.multiply(BigDecimal.valueOf(good)).setScale(2, RoundingMode.HALF_UP));
         r.setReporter(employeeScope != null ? employeeScope : dto.getReporter());
         r.setReportTime(now);
         r.setChecked(0);
@@ -310,15 +314,14 @@ public class ProductionServiceImpl implements ProductionService {
                          WHERE es.employee_no = d.employee_no) AS employee_name,
                        r.good_qty, r.defect_qty, r.scrap_qty, r.work_hours, r.reporter,
                        r.shift_code, r.report_time, r.exception_flag, r.exception_note, r.checked,
-                       IFNULL(pr.unit_price, 0) AS unit_price,
-                       ROUND(r.good_qty * IFNULL(pr.unit_price, 0), 2) AS amount
+                       IFNULL(r.unit_price, 0) AS unit_price,
+                       IFNULL(r.amount, 0) AS amount
                 FROM t_work_report r
                 JOIN t_dispatch d ON d.id = r.dispatch_id
                 JOIN t_work_order w ON w.id = d.work_order_id
                 LEFT JOIN t_order o ON o.id = w.order_id
                 JOIN t_process p ON p.id = d.process_id
                 JOIN t_equipment e ON e.id = d.equip_id
-                LEFT JOIN t_piece_rate pr ON pr.process_code = p.process_code
                 WHERE 1 = 1""");
         List<Object> args = new ArrayList<>();
         if (notBlank(workOrderNo)) { sql.append(" AND w.work_order_no = ?"); args.add(workOrderNo); }
@@ -361,11 +364,10 @@ public class ProductionServiceImpl implements ProductionService {
                          WHERE es.employee_no = d.employee_no) AS employee_name,
                        SUM(r.good_qty) AS good_qty, SUM(r.defect_qty) AS defect_qty,
                        SUM(r.scrap_qty) AS scrap_qty, SUM(IFNULL(r.work_hours, 0)) AS work_hours,
-                       ROUND(SUM(r.good_qty * IFNULL(pr.unit_price, 0)), 2) AS amount
+                       ROUND(SUM(IFNULL(r.amount, 0)), 2) AS amount
                 FROM t_work_report r
                 JOIN t_dispatch d ON d.id = r.dispatch_id
                 JOIN t_process p ON p.id = d.process_id
-                LEFT JOIN t_piece_rate pr ON pr.process_code = p.process_code
                 WHERE 1 = 1""");
         List<Object> args = new ArrayList<>();
         appendPayrollFilters(sql, args, employeeNo, shiftCode, from, to);
@@ -390,13 +392,12 @@ public class ProductionServiceImpl implements ProductionService {
                        (SELECT MAX(es.employee_name) FROM t_employee_skill es
                          WHERE es.employee_no = d.employee_no) AS employee_name,
                        w.work_order_no, p.process_name, r.good_qty, r.work_hours,
-                       r.shift_code, r.report_time, IFNULL(pr.unit_price, 0) AS unit_price,
-                       ROUND(r.good_qty * IFNULL(pr.unit_price, 0), 2) AS amount
+                       r.shift_code, r.report_time, IFNULL(r.unit_price, 0) AS unit_price,
+                       IFNULL(r.amount, 0) AS amount
                 FROM t_work_report r
                 JOIN t_dispatch d ON d.id = r.dispatch_id
                 JOIN t_work_order w ON w.id = d.work_order_id
                 JOIN t_process p ON p.id = d.process_id
-                LEFT JOIN t_piece_rate pr ON pr.process_code = p.process_code
                 WHERE 1 = 1""");
         List<Object> args = new ArrayList<>();
         appendPayrollFilters(sql, args, employeeNo, shiftCode, from, to);
@@ -504,6 +505,13 @@ public class ProductionServiceImpl implements ProductionService {
         return LocalTime.parse(v.toString());
     }
 
+    private BigDecimal currentPrice(Long processId) {
+        BigDecimal p = jdbc.query("SELECT IFNULL(pr.unit_price, 0) FROM t_process p "
+                        + "LEFT JOIN t_piece_rate pr ON pr.process_code = p.process_code WHERE p.id = ?",
+                rs -> rs.next() ? rs.getBigDecimal(1) : BigDecimal.ZERO, processId);
+        return p == null ? BigDecimal.ZERO : p;
+    }
+
     private void audit(String type, String detail, String operator) {
         try {
             jdbc.update("INSERT INTO t_oper_log (oper_type, detail, operator) VALUES (?, ?, ?)",
@@ -529,9 +537,7 @@ public class ProductionServiceImpl implements ProductionService {
         m.put("inventory", jdbc.queryForMap(
                 "SELECT COUNT(*) cnt, IFNULL(SUM(qty),0) qty FROM t_inventory_in"));
         BigDecimal payroll = jdbc.queryForObject(
-                "SELECT IFNULL(SUM(r.good_qty * IFNULL(pr.unit_price,0)),0) FROM t_work_report r "
-                        + "JOIN t_dispatch d ON d.id=r.dispatch_id JOIN t_process p ON p.id=d.process_id "
-                        + "LEFT JOIN t_piece_rate pr ON pr.process_code=p.process_code", BigDecimal.class);
+                "SELECT IFNULL(SUM(IFNULL(r.amount, 0)), 0) FROM t_work_report r", BigDecimal.class);
         m.put("payrollTotal", payroll);
         m.put("orders", jdbc.queryForList(
                 "SELECT order_no AS orderNo, total_qty AS total, delivered_qty AS delivered, status "

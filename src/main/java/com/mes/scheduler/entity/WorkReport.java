@@ -39,6 +39,12 @@ public class WorkReport {
     /** 异常说明 */
     private String exceptionNote;
 
+    /** 报工时的工序工价快照（元/件），改价不影响已提交报工 */
+    private java.math.BigDecimal unitPrice;
+
+    /** 报工时的计件金额快照 = good_qty × unit_price */
+    private java.math.BigDecimal amount;
+
     private String reporter;
 
     private LocalDateTime reportTime;
